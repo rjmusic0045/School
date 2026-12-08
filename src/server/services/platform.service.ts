@@ -148,7 +148,7 @@ export async function resetSchoolAdminPassword(auth: AuthContext, schoolId: stri
   const password = tempPassword();
   const res = await SchoolUser.updateOne(
     { _id: userId, schoolId: new Types.ObjectId(schoolId), role: "school_admin" },
-    { passwordHash: await hashPassword(password), mustChangePassword: true },
+    { $set: { passwordHash: await hashPassword(password), mustChangePassword: true }, $inc: { sessionVersion: 1 } },
   );
   if (!res.matchedCount) throw notFound("School admin");
   audit(auth, "school.admin_reset_password", { schoolId, entityType: "SchoolUser", entityId: userId, ip });

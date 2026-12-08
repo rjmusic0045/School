@@ -19,6 +19,8 @@
 #        NOTIFICATIONS_MODE mock
 #        SCM_DO_BUILD_DURING_DEPLOYMENT false   (the app is built here, not by Azure)
 #        ENABLE_ORYX_BUILD               false
+#   6. Web App -> Monitoring -> Health check: enable, path /api/health
+#      (instances failing it are restarted / taken out of rotation).
 
 name: Deploy to Azure App Service
 
@@ -55,6 +57,9 @@ jobs:
 
       - name: Type check
         run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
 
       - name: Build
         run: npm run build

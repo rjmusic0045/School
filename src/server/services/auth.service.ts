@@ -20,7 +20,7 @@ export async function login(input: z.infer<typeof loginSchema>, ip: string) {
   if (admin) {
     if (!(await verifyPassword(input.password, admin.passwordHash)) || !admin.isActive) throw unauthorized("Invalid email or password");
     await PlatformAdmin.updateOne({ _id: admin._id }, { lastLoginAt: new Date() });
-    const claims: SessionClaims = { sub: String(admin._id), role: "super_admin", name: admin.name };
+    const claims: SessionClaims = { sub: String(admin._id), role: "super_admin", name: admin.name, ver: admin.sessionVersion ?? 0 };
     audit({ userId: claims.sub, role: claims.role, name: claims.name }, "auth.login", { ip });
     return { token: await signSession(claims), user: { ...claims, schoolName: null } };
   }
@@ -38,7 +38,13 @@ export async function login(input: z.infer<typeof loginSchema>, ip: string) {
   if (school.status !== "active") throw forbidden("Your school account is suspended. Contact platform support.");
 
   await SchoolUser.updateOne({ _id: user._id, schoolId: user.schoolId }, { lastLoginAt: new Date() });
-  const claims: SessionClaims = { sub: String(user._id), role: user.role, schoolId: String(user.schoolId), name: user.name };
+  const claims: SessionClaims = {
+    sub: String(user._id),
+    role: user.role,
+    schoolId: String(user.schoolId),
+    name: user.name,
+    ver: user.sessionVersion ?? 0,
+  };
   audit({ userId: claims.sub, role: claims.role, name: claims.name, schoolId: claims.schoolId }, "auth.login", { ip });
   return { token: await signSession(claims), user: { ...claims, schoolName: school.name, mustChangePassword: Boolean(user.mustChangePassword) } };
 }
@@ -111,18 +117,26 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().regex(PASSWORD_RULE, "Password must be at least 8 characters with a letter and a number"),
 });
 
-export async function changePassword(auth: AuthContext, input: z.infer<typeof changePasswordSchema>) {
+/**
+ * Changes the password and signs out every other session (sessionVersion is
+ * bumped). Returns a fresh token so the caller's own session stays signed in.
+ */
+export async function changePassword(auth: AuthContext, input: z.infer<typeof changePasswordSchema>): Promise<string> {
+  let version: number;
   if (auth.role === "super_admin") {
     const u = await PlatformAdmin.findById(auth.userId).select("+passwordHash");
     if (!u || !(await verifyPassword(input.currentPassword, u.passwordHash))) throw badRequest("Current password is incorrect");
     u.passwordHash = await hashPassword(input.newPassword);
+    u.sessionVersion = version = (u.sessionVersion ?? 0) + 1;
     await u.save();
   } else {
     const u = await SchoolUser.findOne({ _id: auth.userId, schoolId: auth.schoolOid }).select("+passwordHash");
     if (!u || !(await verifyPassword(input.currentPassword, u.passwordHash))) throw badRequest("Current password is incorrect");
     u.passwordHash = await hashPassword(input.newPassword);
     u.mustChangePassword = false;
+    u.sessionVersion = version = (u.sessionVersion ?? 0) + 1;
     await u.save();
   }
   audit(auth, "auth.change_password");
+  return signSession({ sub: auth.userId, role: auth.role, schoolId: auth.schoolId, name: auth.name, ver: version });
 }

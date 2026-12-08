@@ -30,7 +30,13 @@ export async function connectDB(): Promise<typeof mongoose> {
         console.log(`[db] Started in-memory MongoDB (data resets on restart)`);
       }
       const conn = await mongoose.connect(uri, { maxPoolSize: 20, serverSelectionTimeoutMS: 15000 });
-      await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes().catch(() => m.ensureIndexes())));
+      // Only create missing indexes. syncIndexes() would also DROP any index not in the
+      // schemas (e.g. added in Atlas). A conflicting index is logged, not fatal.
+      await Promise.all(
+        Object.values(mongoose.models).map((m) =>
+          m.createIndexes().catch((e) => console.error(`[db] Could not create indexes for ${m.modelName}`, e)),
+        ),
+      );
       if (isMemory && env.seedDemoData) {
         const { seedDemoData } = await import("./seed");
         await seedDemoData();

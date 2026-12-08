@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Alert, Button, Card, CardHeader, Field, Input, LoadingBlock, PageHeader, Select, Textarea } from "@/components/ui";
 import { useToast } from "@/components/ui/Toast";
 import { emptyGuardian, GuardianFields, guardianPayload, type GuardianDraft } from "@/components/school/GuardianFields";
+import { emptyFees, FeeFields, feePayload } from "@/components/school/FeeFields";
 import { useApi } from "@/lib/hooks";
 import { apiSend } from "@/lib/api";
 import { studentEditableClasses, type Lookups } from "@/lib/types";
@@ -17,9 +18,11 @@ export default function NewStudentPage() {
   const lookups = useApi<Lookups>("/api/lookups");
   const [s, setS] = useState({ name: "", admissionNo: "", rollNo: "", classId: "", sectionId: "", dateOfBirth: "", gender: "", address: "" });
   const [guardians, setGuardians] = useState<GuardianDraft[]>([emptyGuardian()]);
+  const [fees, setFees] = useState(emptyFees);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { me } = useSession();
+  const isAdmin = me?.role === "school_admin";
   const classes = lookups.data ? studentEditableClasses(lookups.data, me) : [];
   const cls = classes.find((c) => c._id === s.classId);
 
@@ -33,11 +36,13 @@ export default function NewStudentPage() {
         rollNo: s.rollNo || undefined,
         address: s.address || undefined,
         guardians: guardians.map((g, i) => guardianPayload(g, i === 0)),
+        fees: feePayload(fees),
       });
       toast.success(`${s.name} added`);
       if (addAnother) {
         setS({ ...s, name: "", admissionNo: "", rollNo: "", dateOfBirth: "", gender: "", address: "" });
         setGuardians([emptyGuardian()]);
+        setFees({ ...fees, activities: [], discount: "" }); // school fees are usually the same for the next student
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         router.push(`/school/students/${created._id}`);
@@ -127,6 +132,13 @@ export default function NewStudentPage() {
             Add another parent / guardian
           </Button>
         )}
+
+        <Card>
+          <CardHeader title={isAdmin ? "Fees & extra activities" : "Extra activities"} description={isAdmin ? "Optional. You can change this later" : "Optional. The school admin sets the fee for each activity"} />
+          <div className="p-5">
+            <FeeFields value={fees} onChange={setFees} showAmounts={isAdmin} />
+          </div>
+        </Card>
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-6">
           <Button type="button" variant="secondary" loading={busy} onClick={(e) => {

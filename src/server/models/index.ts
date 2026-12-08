@@ -8,6 +8,7 @@ export * from "./Subject";
 export * from "./Teacher";
 export * from "./TeacherAssignment";
 export * from "./Student";
+export * from "./StudentFee";
 export * from "./Guardian";
 export * from "./NotificationPreference";
 export * from "./AssignmentSubject";

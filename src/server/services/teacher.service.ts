@@ -104,7 +104,13 @@ export async function updateTeacher(auth: SchoolAuthContext, id: string, input: 
     userUpdate.passwordHash = await hashPassword(password);
     userUpdate.mustChangePassword = true;
   }
-  if (Object.keys(userUpdate).length) await SchoolUser.updateOne({ _id: teacher.userId, schoolId: auth.schoolOid }, userUpdate);
+  if (Object.keys(userUpdate).length) {
+    await SchoolUser.updateOne(
+      { _id: teacher.userId, schoolId: auth.schoolOid },
+      // A password reset signs the teacher out everywhere.
+      { $set: userUpdate, ...(password ? { $inc: { sessionVersion: 1 } } : {}) },
+    );
+  }
 
   audit(auth, password ? "teacher.reset_password" : "teacher.update", {
     entityType: "Teacher",

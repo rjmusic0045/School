@@ -17,6 +17,8 @@ const SchoolUserSchema = new Schema(
     isActive: { type: Boolean, default: true },
     /** Set when someone else chose the password (temp password, admin reset); cleared on change. */
     mustChangePassword: { type: Boolean, default: false },
+    /** Embedded in session tokens; bumping it signs out every existing session. */
+    sessionVersion: { type: Number, default: 0 },
     lastLoginAt: Date,
   },
   { timestamps: true },

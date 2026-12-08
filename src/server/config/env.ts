@@ -29,6 +29,8 @@ export const env = {
 
   jwtSecret: jwtSecret || "dev-only-insecure-secret-change-me-please-0123456789",
   sessionHours: int("SESSION_HOURS", 12),
+  /** Reverse proxies in front of the app that append to X-Forwarded-For (Azure App Service: 1). 0 = ignore the header. */
+  trustedProxyHops: Math.max(0, Math.trunc(Number(process.env.TRUSTED_PROXY_HOPS ?? 1)) || 0),
 
   storage: {
     driver: str("STORAGE_DRIVER", "local") as "local" | "azure",

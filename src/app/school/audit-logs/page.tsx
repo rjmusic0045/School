@@ -28,6 +28,9 @@ const LABELS: Record<string, string> = {
   "student.update": "Edited student",
   "student.delete": "Deleted student",
   "student.bulk_import": "Imported students",
+  "fee.update": "Updated student fees",
+  "fee.payment": "Recorded fee payment",
+  "fee.payment_cancel": "Cancelled fee payment",
   "guardian.create": "Added guardian",
   "guardian.update": "Edited guardian",
   "guardian.delete": "Removed guardian",
@@ -78,6 +81,7 @@ export default function AuditLogsPage() {
             <option value="">All activity</option>
             <option value="assignment">Daily work</option>
             <option value="student">Students</option>
+            <option value="fee">Fees</option>
             <option value="guardian">Guardians</option>
             <option value="consent">Consent</option>
             <option value="notification">Messages</option>

@@ -52,6 +52,7 @@ export function api<P = Record<string, string>, A = AuthContext>(
 ) {
   return async (req: NextRequest, ctx: { params: Promise<P> }) => {
     const ip = clientIp(req);
+    let authenticating = false;
     try {
       const rl = rateLimit(`api:${ip}:${req.method}:${req.nextUrl.pathname}`, opts.perMinute ?? 240, 60_000);
       if (!rl.ok) throw tooMany();
@@ -63,7 +64,9 @@ export function api<P = Record<string, string>, A = AuthContext>(
 
       let auth: AuthContext | null = null;
       if (!opts.public) {
+        authenticating = true;
         auth = await authenticate(req);
+        authenticating = false;
         if (opts.roles && !opts.roles.includes(auth.role)) throw forbidden();
       }
 
@@ -71,7 +74,11 @@ export function api<P = Record<string, string>, A = AuthContext>(
       if (result instanceof Response) return result;
       return NextResponse.json({ data: result ?? null });
     } catch (err) {
-      return errorResponse(err);
+      const res = errorResponse(err);
+      // Drop a dead session cookie: proxy.ts only checks the signature, so keeping it
+      // would bounce the browser between /login and the app forever.
+      if (authenticating && res.status === 401) res.cookies.delete(SESSION_COOKIE);
+      return res;
     }
   };
 }
@@ -85,23 +92,27 @@ export function schoolApi<P = Record<string, string>>(
   return api<P, SchoolAuthContext>({ ...opts, roles }, handler);
 }
 
+const SESSION_REVOKED = "Your session has ended, please sign in again";
+
 async function authenticate(req: NextRequest): Promise<AuthContext> {
   const claims = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
   if (!claims) throw unauthorized();
 
   if (claims.role === "super_admin") {
-    const admin = await PlatformAdmin.findById(claims.sub).select("isActive").lean();
+    const admin = await PlatformAdmin.findById(claims.sub).select("isActive sessionVersion").lean();
     if (!admin?.isActive) throw unauthorized("Your account is disabled");
+    if ((admin.sessionVersion ?? 0) !== claims.ver) throw unauthorized(SESSION_REVOKED);
     return { userId: claims.sub, role: claims.role, name: claims.name };
   }
 
   if (!claims.schoolId) throw unauthorized();
   const schoolOid = new Types.ObjectId(claims.schoolId);
   const [user, school] = await Promise.all([
-    SchoolUser.findOne({ _id: claims.sub, schoolId: schoolOid }).select("isActive role mustChangePassword").lean(),
+    SchoolUser.findOne({ _id: claims.sub, schoolId: schoolOid }).select("isActive role mustChangePassword sessionVersion").lean(),
     School.findById(schoolOid).select("status").lean(),
   ]);
   if (!user?.isActive) throw unauthorized("Your account is disabled");
+  if ((user.sessionVersion ?? 0) !== claims.ver) throw unauthorized(SESSION_REVOKED);
   if (user.role !== claims.role) throw unauthorized("Your role has changed, please sign in again");
   // A temporary password only unlocks the auth endpoints (me, change password, logout).
   if (user.mustChangePassword && !req.nextUrl.pathname.startsWith("/api/auth/")) {

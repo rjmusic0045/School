@@ -8,6 +8,8 @@ export interface SessionClaims {
   role: Role;
   schoolId?: string; // absent for super_admin
   name: string;
+  /** Must equal the account's sessionVersion; bumped on password change/reset. */
+  ver: number;
 }
 
 export const SESSION_COOKIE = "sc_session";
@@ -15,7 +17,7 @@ const key = () => new TextEncoder().encode(env.jwtSecret);
 const ISSUER = "school-connect";
 
 export async function signSession(claims: SessionClaims): Promise<string> {
-  return new SignJWT({ role: claims.role, schoolId: claims.schoolId, name: claims.name })
+  return new SignJWT({ role: claims.role, schoolId: claims.schoolId, name: claims.name, ver: claims.ver })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(claims.sub)
     .setIssuer(ISSUER)
@@ -34,10 +36,22 @@ export async function verifySession(token: string | undefined): Promise<SessionC
       role: payload.role as Role,
       schoolId: typeof payload.schoolId === "string" ? payload.schoolId : undefined,
       name: String(payload.name ?? ""),
+      ver: typeof payload.ver === "number" ? payload.ver : 0,
     };
   } catch {
     return null;
   }
+}
+
+/** Cookie attributes for the session token. */
+export function sessionCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: env.isProd,
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: env.sessionHours * 3600,
+  };
 }
 
 /** Short-lived signed token used in parent-facing attachment links. */

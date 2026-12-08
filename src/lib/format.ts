@@ -17,6 +17,11 @@ export function fmtWeekday(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long" });
 }
 
+/** 125000 -> "₹1,25,000" */
+export function fmtRupees(n: number): string {
+  return `₹${n.toLocaleString("en-IN")}`;
+}
+
 export function fmtBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;

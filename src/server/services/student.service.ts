@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { Types } from "mongoose";
-import { Guardian, Notification, NotificationPreference, SchoolClass, Section, Student, RELATIONS, STUDENT_STATUSES, CONSENT_STATUSES, CONSENT_SOURCES } from "../models";
-import { badRequest, forbidden, notFound } from "../http/errors";
+import { Guardian, Notification, NotificationPreference, SchoolClass, Section, Student, StudentFee, RELATIONS, STUDENT_STATUSES, CONSENT_STATUSES, CONSENT_SOURCES } from "../models";
+import { badRequest, conflict, forbidden, notFound } from "../http/errors";
 import { escapeRegex, paged, type Pagination } from "../utils/common";
 import { maskPhone, normalizeIndianMobile } from "../utils/phone";
 import { audit } from "./audit.service";
+import { createFeeAccount, feePlanSchema, getActivityNames } from "./fee.service";
 import { getCurrentYear } from "./school.service";
 import { assertClassTeacherOf, getTeacherScope } from "./teacher.service";
 import type { SchoolAuthContext } from "../http/handler";
@@ -66,6 +67,7 @@ export const studentSchema = z.object({
 
 export const createStudentSchema = studentSchema.extend({
   guardians: z.array(guardianSchema).min(1, "Add at least one parent/guardian").max(4),
+  fees: feePlanSchema.optional(),
 });
 
 export const listStudentsQuery = z.object({
@@ -161,7 +163,7 @@ export async function getStudent(auth: SchoolAuthContext, id: string) {
   const teacherSections = await teacherSectionFilter(auth);
   if (teacherSections && !teacherSections.some((s) => String(s) === String(student.sectionId))) throw forbidden();
 
-  const [guardians, prefs, cls, sec, recent] = await Promise.all([
+  const [guardians, prefs, cls, sec, recent, activities] = await Promise.all([
     Guardian.find({ schoolId: auth.schoolOid, studentId: student._id }).sort({ isPrimary: -1, createdAt: 1 }).lean(),
     NotificationPreference.find({ schoolId: auth.schoolOid, studentId: student._id }).lean(),
     SchoolClass.findOne({ _id: student.classId, schoolId: auth.schoolOid }).select("name").lean(),
@@ -171,6 +173,7 @@ export async function getStudent(auth: SchoolAuthContext, id: string) {
       .limit(20)
       .select("workDate channel recipient status skipReason failureReason createdAt dailyAssignmentId")
       .lean(),
+    getActivityNames(auth, student),
   ]);
   const prefMap = new Map(prefs.map((x) => [String(x.guardianId), x]));
   const mask = auth.role === "teacher";
@@ -178,6 +181,7 @@ export async function getStudent(auth: SchoolAuthContext, id: string) {
     ...student,
     className: cls?.name,
     sectionName: sec?.name,
+    activities,
     guardians: guardians.map((g) => ({
       ...g,
       phone: mask ? maskPhone(g.phone) : g.phone,
@@ -218,7 +222,7 @@ export async function createStudent(auth: SchoolAuthContext, input: z.infer<type
   const year = await getCurrentYear(auth.schoolOid);
   await assertClassSection(auth.schoolOid, input.classId, input.sectionId);
   await assertClassTeacherOf(auth, input.sectionId);
-  const { guardians, ...data } = input;
+  const { guardians, fees, ...data } = input;
   const student = await Student.create({ ...data, schoolId: auth.schoolOid, academicYearId: year._id });
   try {
     const hasPrimary = guardians.some((g) => g.isPrimary);
@@ -227,6 +231,7 @@ export async function createStudent(auth: SchoolAuthContext, input: z.infer<type
       const doc = await Guardian.create({ ...gd, isPrimary: hasPrimary ? Boolean(g.isPrimary) : i === 0, schoolId: auth.schoolOid, studentId: student._id });
       await upsertPreference(auth, doc._id, student._id, preference);
     }
+    if (fees) await createFeeAccount(auth, student, fees);
   } catch (e) {
     await Promise.all([
       Student.deleteOne({ _id: student._id, schoolId: auth.schoolOid }),
@@ -257,11 +262,15 @@ export async function updateStudent(auth: SchoolAuthContext, id: string, input: 
 
 export async function deleteStudent(auth: SchoolAuthContext, id: string) {
   const sid = new Types.ObjectId(id);
+  if (await StudentFee.exists({ schoolId: auth.schoolOid, studentId: sid, "payments.0": { $exists: true } })) {
+    throw conflict("This student has fee payments on record. Change the status to Inactive or Transferred instead");
+  }
   const student = await Student.findOneAndDelete({ _id: sid, schoolId: auth.schoolOid }).lean();
   if (!student) throw notFound("Student");
   await Promise.all([
     Guardian.deleteMany({ schoolId: auth.schoolOid, studentId: sid }),
     NotificationPreference.deleteMany({ schoolId: auth.schoolOid, studentId: sid }),
+    StudentFee.deleteMany({ schoolId: auth.schoolOid, studentId: sid }),
   ]);
   // Notification history is retained (it holds name snapshots) for audit purposes.
   audit(auth, "student.delete", { entityType: "Student", entityId: id, metadata: { name: student.name, admissionNo: student.admissionNo } });

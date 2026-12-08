@@ -26,6 +26,7 @@ import {
 } from "@/components/ui";
 import { useToast } from "@/components/ui/Toast";
 import { emptyGuardian, GuardianFields, guardianPayload, type GuardianDraft } from "@/components/school/GuardianFields";
+import { StudentFees } from "@/components/school/StudentFees";
 import { useSession } from "@/components/layout/Session";
 import { useApi } from "@/lib/hooks";
 import { apiSend } from "@/lib/api";
@@ -63,6 +64,7 @@ interface StudentDetail {
   gender?: string;
   address?: string;
   status: string;
+  activities: string[];
   guardians: Guardian[];
   recentNotifications: Array<{ _id: string; workDate: string; channel: string; recipient: string; status: string; skipReason?: string; failureReason?: string; createdAt: string }>;
 }
@@ -162,6 +164,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
             <Item label="Date of birth" value={fmtDate(s.dateOfBirth)} />
             <Item label="Gender" value={s.gender} />
             <Item label="Address" value={s.address} wide />
+            <Item label="Extra activities" value={s.activities.join(", ")} wide />
           </dl>
         </Card>
 
@@ -242,6 +245,12 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
           </ul>
         </Card>
       </div>
+
+      {isAdmin && (
+        <div className="mt-6">
+          <StudentFees studentId={id} onChanged={st.reload} />
+        </div>
+      )}
 
       <Card className="mt-6">
         <CardHeader title="Recent messages" />
