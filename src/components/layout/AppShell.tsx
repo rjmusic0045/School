@@ -10,6 +10,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
+  DatabaseBackup,
   FileSpreadsheet,
   GraduationCap,
   History,
@@ -49,6 +50,7 @@ const NAV: NavItem[] = [
   { href: "/school/teachers", label: "Teachers", icon: Users, roles: ["school_admin"], group: "Manage" },
   { href: "/school/academics", label: "Classes & Subjects", icon: ClipboardList, roles: ["school_admin"], group: "Manage" },
   { href: "/school/audit-logs", label: "Activity Log", icon: History, roles: ["school_admin"], group: "Manage" },
+  { href: "/school/backup", label: "Backup & Restore", icon: DatabaseBackup, roles: ["school_admin"], group: "Manage" },
   { href: "/school/settings", label: "Settings", icon: Settings, roles: ["school_admin", "teacher"], group: "Manage" },
 ];
 
@@ -57,6 +59,7 @@ const ACTIONS: Array<Omit<Command, "group"> & { roles: Role[] }> = [
   { id: "new-student", label: "Add a student", href: "/school/students/new", icon: UserPlus, roles: ["school_admin", "teacher"], keywords: "admission create" },
   { id: "import", label: "Import students from Excel", href: "/school/students/import", icon: FileSpreadsheet, roles: ["school_admin", "teacher"], keywords: "upload xlsx bulk" },
   { id: "class-teachers", label: "Assign class teachers", href: "/school/academics?tab=class-teachers", icon: Users, roles: ["school_admin"], keywords: "section incharge allocate" },
+  { id: "backup", label: "Back up or restore school data", href: "/school/backup", icon: DatabaseBackup, roles: ["school_admin"], keywords: "backup restore download google drive email recovery key" },
   { id: "password", label: "Change password", href: "/school/settings", icon: KeyRound, roles: ["school_admin", "teacher"], keywords: "account security" },
   { id: "schools", label: "Review school registrations", href: "/platform/schools", icon: Building2, roles: ["super_admin"], keywords: "approve pending" },
 ];

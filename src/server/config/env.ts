@@ -68,4 +68,26 @@ export const env = {
   },
 
   smsWebhookToken: str("SMS_WEBHOOK_TOKEN"),
+
+  backup: {
+    /**
+     * Seals each school's backup key and stored passwords/tokens at rest.
+     * Falls back to a key derived from JWT_SECRET; set it explicitly in production
+     * so rotating JWT_SECRET does not orphan the backup keys.
+     */
+    masterKey: str("BACKUP_MASTER_KEY"),
+    /** Background scheduler: daily automatic backups, re-checked this often. */
+    schedulerEnabled: str("BACKUP_SCHEDULER", "true") === "true",
+    checkIntervalMinutes: int("BACKUP_CHECK_INTERVAL_MINUTES", 30),
+    /** Full backups larger than this are emailed as data-only backups (Gmail limit is 25 MB incl. encoding). */
+    emailMaxBytes: int("BACKUP_EMAIL_MAX_MB", 18) * 1024 * 1024,
+    /** Largest backup file accepted by "Upload & Restore". */
+    maxRestoreBytes: int("BACKUP_MAX_RESTORE_MB", 500) * 1024 * 1024,
+  },
+
+  google: {
+    /** OAuth client (Web application) used for "Google Drive Cloud Backup". Redirect URI: <APP_URL>/api/backups/google/callback */
+    clientId: str("GOOGLE_CLIENT_ID"),
+    clientSecret: str("GOOGLE_CLIENT_SECRET"),
+  },
 };

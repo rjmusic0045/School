@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   // Keep the dev-tools bubble off screen during client demos; errors still surface.
   devIndicators: false,
   // Native / binary-heavy server packages must not be bundled.
-  serverExternalPackages: ["mongodb-memory-server", "exceljs", "@azure/storage-blob"],
+  serverExternalPackages: ["mongodb-memory-server", "exceljs", "@azure/storage-blob", "nodemailer"],
   turbopack: {
     rules: {
       "*.css": {

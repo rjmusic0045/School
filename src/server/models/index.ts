@@ -16,3 +16,5 @@ export * from "./DailyAssignment";
 export * from "./Notification";
 export * from "./NotificationTemplate";
 export * from "./AuditLog";
+export * from "./Backup";
+export * from "./BackupSettings";

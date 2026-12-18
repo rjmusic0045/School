@@ -33,6 +33,7 @@ Mock provider test numbers: a parent number ending in `0000` fails permanently, 
 | `npm run build && npm start` | Production build / server |
 | `npm run seed` | Seed demo data, or create a super admin: `PLATFORM_ADMIN_EMAIL=… PLATFORM_ADMIN_PASSWORD=… npm run seed` |
 | `npm run typecheck` / `npm run lint` | Static checks |
+| `npm test` | Backup & Restore tests (in-memory MongoDB, no network) |
 
 ## Documentation
 

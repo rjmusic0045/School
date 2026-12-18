@@ -8,17 +8,20 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "node --env-file-if-exists=.env.local --import tsx scripts/seed.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test --test-force-exit \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@azure/storage-blob": "^12.34.0",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",
+    "fflate": "^0.8.4",
     "jose": "^6.2.19",
     "lucide-react": "^1.85.0",
     "mongoose": "^9.13.1",
     "next": "16.4.6",
+    "nodemailer": "^10.6.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.2",
@@ -27,6 +30,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

@@ -152,6 +152,13 @@ All responses are `{ data }` or `{ error: { code, message, details? } }`. Lists 
 | `POST /api/notifications/resend` | admin | `{ assignmentId }` or `{ notificationIds[] }`; failed only |
 | `GET/POST /api/templates`, `PUT/DELETE /:id` | admin | Message templates |
 | `GET /api/audit-logs?action` | admin | Activity log |
+| `GET /api/backups` · `POST /api/backups` | admin | Backup overview + saved backups · create a backup `{ kind: "full" | "data" }` |
+| `GET /api/backups/:id/download` · `POST /:id/verify` · `POST /:id/restore` · `DELETE /:id` | admin | Download, verify (checksum + decrypt + contents), restore (`{ confirm: "RESTORE" }`), delete |
+| `POST /api/backups/restore` | admin | Upload & restore (multipart: `file`, optional `keyFile`, `confirm=RESTORE`) |
+| `GET /api/backups/recovery-key` | admin | Download the school's backup recovery key (.key) |
+| `PATCH /api/backups/settings` | admin | Automatic backup, Drive auto-upload, email (SMTP) settings |
+| `POST /api/backups/email` | admin | `{ action: "test" | "send" }` |
+| `GET/POST/DELETE /api/backups/google`, `GET /google/connect`, `GET /google/callback` | admin / Google | List, upload, disconnect; OAuth sign-in and callback |
 | `GET/POST /api/webhooks/whatsapp` | Meta | Verify handshake / signed delivery receipts |
 | `POST /api/webhooks/sms?token=` | SMS gateway | Delivery reports |
 
@@ -192,7 +199,27 @@ Note: Telugu/Hindi text is sent as Unicode SMS, 70 characters per part (67 for m
 ### Attachments for parents
 Messages include signed links (`/f/<token>`, valid `ATTACHMENT_LINK_DAYS`) to each attachment, so parents can open them without an account.
 
-## 8. Scaling & production checklist
+## 8. Backup & Restore
+
+School admins manage backups under **Manage › Backup & Restore** (`/school/backup`). Code: `src/server/backup/*` and `src/server/services/backup.service.ts`.
+
+- **What a backup holds:** every school-scoped collection (users, years, classes, sections, subjects, teachers, students, guardians, consents, fees, daily work, parent messages, templates, activity log) plus the school profile, as canonical Extended JSON inside a ZIP. A *full* backup also holds the uploaded files (logo, attachments); a *data* backup does not. `manifest.json` records the SHA-256 of every entry.
+- **Encryption:** the ZIP is encrypted with AES-256-GCM using a random per-school key (`.zip.enc`). That key is stored sealed with the server master key (`BACKUP_MASTER_KEY`, falling back to one derived from `JWT_SECRET`). The **recovery key file** (.key) is that per-school key: it opens the school's backups on another server or after the database is lost. Backups live in storage under `backups/<schoolId>/`, outside the `<schoolId>/` prefix that `/api/files` serves.
+- **Automatic backup:** the scheduler (started in `instrumentation.ts`) runs about 1 minute after start and every `BACKUP_CHECK_INTERVAL_MINUTES` (30). Each active school gets one full backup per 24 h; the claim is atomic, so several instances never duplicate it. The newest *N* automatic backups are kept (per school, default 7). When configured, the backup is also uploaded to Google Drive and/or emailed.
+- **Restore:** only known tables are accepted and every record must belong to the backup's school (otherwise rejected, nothing changed). A full **safety backup** of the current data is made first; if that fails, nothing is restored. Data is replaced in one MongoDB transaction; without transaction support, the safety backup is put back on failure. Files are only added, never overwritten. The activity log is merged, never shrunk. Queued parent messages from the backup are marked failed so they are never re-sent. Status, code and approval of the school are not taken from a backup. A backup from another server is moved onto the current school (ids and file paths remapped); its recovery key file is required. On the same server it is refused if its logins already exist in another school.
+- **Google Drive:** OAuth web client with scope `drive.file` (the app sees only files it created). Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and add the redirect URI `<APP_URL>/api/backups/google/callback`. Uses resumable uploads (any size).
+- **Email:** SMTP per school (Gmail App Password, Outlook…), password sealed at rest. Only public host names on ports 25/465/587/2525 are allowed. If a full backup is larger than `BACKUP_EMAIL_MAX_MB` (18), a data-only backup is emailed instead.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `BACKUP_MASTER_KEY` | derived from `JWT_SECRET` | Seals backup keys and stored secrets. **Set it in production** and keep it stable. |
+| `BACKUP_SCHEDULER` | `true` | Run the automatic daily backup in this instance |
+| `BACKUP_CHECK_INTERVAL_MINUTES` | `30` | How often the scheduler checks |
+| `BACKUP_EMAIL_MAX_MB` | `18` | Largest backup sent by email |
+| `BACKUP_MAX_RESTORE_MB` | `500` | Largest file accepted by Upload & Restore |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Enables Google Drive backup |
+
+## 9. Scaling & production checklist
 
 - [ ] `MONGODB_URI` (Atlas, replica set), strong `JWT_SECRET`, `APP_URL`, HTTPS.
 - [ ] Azure Health check enabled with path `/api/health`.
@@ -202,4 +229,5 @@ Messages include signed links (`/f/<token>`, valid `ATTACHMENT_LINK_DAYS`) to ea
 - [ ] Rate limiter backed by Redis when running more than one instance.
 - [ ] The worker runs inside every app instance. That's safe (atomic claims), but at high volume set `NOTIFICATION_WORKER=false` on web instances and run dedicated worker instances, or move the queue to Azure Service Bus or BullMQ; only `worker.ts` changes.
 - [ ] Provider credentials, DLT templates, Meta template approved; then `NOTIFICATIONS_MODE=live`.
-- [ ] Back up MongoDB and set retention for `notifications` / `auditlogs` per school policy.
+- [ ] Set a stable `BACKUP_MASTER_KEY`; ask each school admin to download their backup recovery key once. Optionally configure Google OAuth for Drive backups.
+- [ ] Back up MongoDB itself too (Atlas backups), and set retention for `notifications` / `auditlogs` per school policy.
