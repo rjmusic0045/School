@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
+  ArchiveRestore,
   ArrowRight,
   BarChart3,
   Ban,
@@ -12,23 +13,32 @@ import {
   CheckCheck,
   CircleCheck,
   Clock,
+  CloudUpload,
+  DatabaseBackup,
   Download,
   Eye,
+  FileLock2,
   FileSpreadsheet,
   GraduationCap,
   History,
+  IndianRupee,
   KeyRound,
   Layers,
   Lock,
+  Mail,
   MessageCircle,
   MousePointerClick,
   Paperclip,
   PenLine,
+  Receipt,
   RefreshCw,
+  RotateCcw,
   Send,
   Settings,
   ShieldCheck,
   Smartphone,
+  Tag,
+  Undo2,
   UserCheck,
   UserPlus,
   Users,
@@ -38,7 +48,7 @@ import { Logo } from "@/components/brand/Logo";
 
 export const metadata: Metadata = {
   title: "How it works",
-  description: "The complete SchoolConnect workflow: from registering a school to every parent receiving the day's homework.",
+  description: "The complete SchoolConnect workflow: from registering a school to every parent receiving the day's homework, plus fee collection and automatic backups.",
 };
 
 /* ─── Roles: one colour per person, used everywhere on the page ─────────── */
@@ -163,11 +173,40 @@ const phases: Phase[] = [
     ],
     visual: <TrackVisual />,
   },
+  {
+    id: "fees",
+    nav: "Fees",
+    role: "admin",
+    title: "Fees are collected and tracked",
+    lead: "Every student's fee for the year sits next to their profile. The office records payments as they come in and always knows who still owes what.",
+    steps: [
+      { icon: IndianRupee, title: "Set each student's fee", text: "School fee items plus optional activities like dance or swimming, with a discount if needed." },
+      { icon: Receipt, title: "Record payments", text: "Cash, UPI, card, bank transfer or cheque, with a reference. Never more than what is pending." },
+      { icon: Undo2, title: "Cancel, never delete", text: "A wrong entry is cancelled with a reason, so the payment history always stays complete." },
+      { icon: Tag, title: "See who is pending", text: "Totals for fees, paid and pending, filtered by class and by Fully paid, Partly paid or Not paid." },
+    ],
+    visual: <FeesVisual />,
+  },
+  {
+    id: "backup",
+    nav: "Backup",
+    role: "system",
+    also: "admin",
+    title: "Data is backed up every day",
+    lead: "SchoolConnect takes an encrypted backup of the whole school every 24 hours. Admins can keep copies in Google Drive or by email, and restore in a few clicks.",
+    steps: [
+      { icon: DatabaseBackup, title: "Automatic daily backup", text: "Students, parents, fees, daily work, messages and files. The last 7 are kept." },
+      { icon: FileLock2, title: "Encrypted, with a recovery key", text: "AES-256 encryption. The school's recovery key opens its backups even on a new server." },
+      { icon: CloudUpload, title: "Copies off the platform", text: "Upload to the school's own Google Drive, or send to an email address, automatically." },
+      { icon: RotateCcw, title: "Safe restore", text: "Checks the backup first and saves a safety copy of today's data. Old messages are never re-sent." },
+    ],
+    visual: <BackupVisual />,
+  },
 ];
 
 const whoDoesWhat: Array<{ role: RoleKey; items: string[] }> = [
   { role: "platform", items: ["Approves or rejects new schools", "Creates each school's first admin", "Suspends or reactivates a school", "Sees platform-wide totals"] },
-  { role: "admin", items: ["Sets up classes, subjects and teachers", "Manages students, parents and consent", "Configures SMS & WhatsApp", "Reviews history, resends and exports"] },
+  { role: "admin", items: ["Sets up classes, subjects and teachers", "Manages students, parents and consent", "Records fees and payments", "Configures SMS & WhatsApp", "Reviews history, resends and exports", "Downloads and restores backups"] },
   { role: "teacher", items: ["Posts daily work for assigned classes", "Previews and publishes messages", "Tracks delivery for their own work", "Sees students, with numbers masked"] },
   { role: "parent", items: ["Receives the day's work by SMS/WhatsApp", "Opens attachments without an app", "Gives or withdraws consent", "No account or password needed"] },
 ];
@@ -178,7 +217,10 @@ const safeguards: Array<{ icon: LucideIcon; title: string; text: string }> = [
   { icon: Lock, title: "Phone numbers protected", text: "Teachers, history and exports show masked numbers like +91 98XXXXX123." },
   { icon: CheckCheck, title: "Never a duplicate", text: "Double-clicks, resends and siblings sharing a number never repeat a message." },
   { icon: ShieldCheck, title: "Right people, right screens", text: "Teachers only post for their own classes and subjects. Admin tools stay with admins." },
-  { icon: History, title: "Full activity log", text: "Sign-ins, changes, consent updates, publishing and exports are all recorded." },
+  { icon: History, title: "Full activity log", text: "Sign-ins, changes, consent updates, publishing, payments and exports are all recorded." },
+  { icon: Receipt, title: "Payment history can't be erased", text: "Payments are cancelled with a reason, never deleted. Teachers never see fee amounts." },
+  { icon: DatabaseBackup, title: "Encrypted daily backups", text: "Every school is backed up each day, encrypted, with copies to Google Drive or email if wanted." },
+  { icon: KeyRound, title: "Sessions end on password change", text: "Changing or resetting a password signs that account out everywhere else, at once." },
 ];
 
 /* ─── Page ─────────────────────────────────────────────────────────────── */
@@ -191,7 +233,7 @@ export default function HowItWorksPage() {
           <Link href="/" aria-label="SchoolConnect home">
             <Logo markClassName="shadow-lg shadow-brand-600/25 rounded-xl" />
           </Link>
-          <nav className="hidden items-center gap-7 text-sm text-slate-600 lg:flex">
+          <nav className="hidden items-center gap-5 text-sm text-slate-600 xl:flex">
             {phases.map((p, i) => (
               <a key={p.id} href={`#${p.id}`} className="hover:text-slate-900">
                 <span className="mr-1 text-slate-400 tabular-nums">{i + 1}.</span>
@@ -220,7 +262,7 @@ export default function HowItWorksPage() {
             <span className="bg-gradient-to-r from-brand-600 to-violet-600 bg-clip-text text-transparent">step by step.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-slate-600">
-            The whole SchoolConnect journey on one page: who does what, in what order, and what happens automatically in between.
+            The whole SchoolConnect journey on one page: who does what, in what order, and what happens automatically in between, from daily homework to fee collection and backups.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-2">
             {(Object.keys(ROLES) as RoleKey[]).map((r) => (
@@ -714,6 +756,105 @@ function TrackVisual() {
       </div>
       <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
         <Users className="h-3.5 w-3.5" /> Lakshmi Devi published 1st Class A · 4:04 pm
+      </div>
+    </Frame>
+  );
+}
+
+function FeesVisual() {
+  const rows = [
+    { name: "Aarav Reddy", cls: "1st A", paid: "₹24,000", pending: "—", st: "Fully paid", tone: "bg-emerald-50 text-emerald-700" },
+    { name: "Diya Sharma", cls: "1st A", paid: "₹12,000", pending: "₹12,500", st: "Partly paid", tone: "bg-amber-50 text-amber-700" },
+    { name: "Kabir Khan", cls: "2nd B", paid: "₹0", pending: "₹22,000", st: "Not paid", tone: "bg-rose-50 text-rose-700" },
+  ];
+  return (
+    <Frame title="School · Fees">
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          ["Total fees", "₹38.6L", "text-slate-900"],
+          ["Paid", "₹29.1L", "text-emerald-600"],
+          ["Pending", "₹9.5L", "text-amber-600"],
+        ].map(([l, v, c]) => (
+          <div key={l} className="rounded-lg border border-slate-100 p-2.5">
+            <p className="text-[10px] text-slate-500">{l}</p>
+            <p className={`text-base font-bold tabular-nums ${c}`}>{v}</p>
+          </div>
+        ))}
+      </div>
+      <ul className="mt-3 divide-y divide-slate-100">
+        {rows.map((r) => (
+          <li key={r.name} className="flex items-center justify-between py-2.5">
+            <div>
+              <p className="text-sm font-medium text-slate-900">{r.name}</p>
+              <p className="text-xs text-slate-400">
+                {r.cls} · paid {r.paid} · pending {r.pending}
+              </p>
+            </div>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${r.tone}`}>{r.st}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 rounded-xl border border-dashed border-brand-200 bg-brand-50/50 p-3 text-xs">
+        <div className="flex items-center justify-between">
+          <p className="font-semibold text-brand-800">Record payment · Diya Sharma</p>
+          <p className="font-semibold tabular-nums text-slate-900">₹6,000</p>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {["Cash", "UPI", "Card", "Bank transfer", "Cheque"].map((m, i) => (
+            <span key={m} className={`rounded-full px-2.5 py-0.5 font-medium ${i === 1 ? "bg-brand-600 text-white" : "bg-white text-slate-500 ring-1 ring-slate-200"}`}>
+              {m}
+            </span>
+          ))}
+        </div>
+        <p className="mt-2 text-slate-500">Ref. UPI 4827 3391 · Recorded by Office</p>
+      </div>
+    </Frame>
+  );
+}
+
+function BackupVisual() {
+  const rows: Array<{ when: string; kind: string; size: string; dest: LucideIcon[] }> = [
+    { when: "Today, 2:10 am", kind: "Automatic · full", size: "48 MB", dest: [CloudUpload, Mail] },
+    { when: "Yesterday, 2:09 am", kind: "Automatic · full", size: "47 MB", dest: [CloudUpload] },
+    { when: "16 Dec, 5:42 pm", kind: "Manual · data only", size: "3 MB", dest: [] },
+  ];
+  return (
+    <Frame title="School · Backup & Restore">
+      <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800">
+        <ShieldCheck className="h-5 w-5 shrink-0" />
+        <div>
+          <p className="font-semibold">Automatic backup is on</p>
+          <p className="opacity-80">Every 24 hours · last 7 kept · AES-256 encrypted</p>
+        </div>
+      </div>
+      <ul className="mt-3 divide-y divide-slate-100">
+        {rows.map((r) => (
+          <li key={r.when} className="flex items-center justify-between py-2.5">
+            <div>
+              <p className="text-sm font-medium text-slate-900">{r.when}</p>
+              <p className="text-xs text-slate-400">
+                {r.kind} · {r.size}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-400">
+              {r.dest.map((I, i) => (
+                <I key={i} className="h-4 w-4" />
+              ))}
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Verified</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-xs font-semibold">
+        <span className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 py-2 text-white">
+          <DatabaseBackup className="h-3.5 w-3.5" /> Back up now
+        </span>
+        <span className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-2 text-slate-700">
+          <ArchiveRestore className="h-3.5 w-3.5" /> Restore
+        </span>
+        <span className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-2 text-slate-700">
+          <KeyRound className="h-3.5 w-3.5" /> Recovery key
+        </span>
       </div>
     </Frame>
   );

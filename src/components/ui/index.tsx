@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, X, Inbox } from "lucide-react";
 import { cn } from "@/lib/format";
@@ -191,28 +191,95 @@ const statTones = {
   sky: { tile: "from-sky-500 to-cyan-500 shadow-sky-500/30", glow: "bg-sky-400/20" },
 };
 
-export function StatCard({ label, value, icon, tone = "brand", hint, href }: { label: string; value: React.ReactNode; icon: React.ReactNode; tone?: keyof typeof statTones; hint?: string; href?: string }) {
+/**
+ * Animates a number from its previous value to `value` (ease-out, ~0.8s).
+ * Respects reduced-motion; `format` renders each frame (e.g. rupees).
+ */
+export function CountUp({ value, format = (n) => n.toLocaleString("en-IN"), duration = 800 }: { value: number; format?: (n: number) => string; duration?: number }) {
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min((t - t0) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const n = Math.round(start + (value - start) * eased);
+      from.current = n;
+      setShown(n);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration]);
+  return <>{format(shown)}</>;
+}
+
+/**
+ * Number tile. `href` makes it a link; `onClick` makes it a toggle button
+ * (e.g. a filter) and `active` highlights the selected one. Plain numbers
+ * count up when they change.
+ */
+export function StatCard({ label, value, icon, tone = "brand", hint, href, onClick, active, footer, actionLabels = ["Filter", "Filtered"] }: { label: string; value: React.ReactNode; icon: React.ReactNode; tone?: keyof typeof statTones; hint?: React.ReactNode; href?: string; onClick?: () => void; active?: boolean; footer?: React.ReactNode; /** [idle, active] text for clickable filter cards. */ actionLabels?: [string, string] }) {
   const t = statTones[tone];
+  const interactive = !!(href || onClick);
   const body = (
-    <Card className={cn("group relative h-full overflow-hidden p-5", href && "transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgb(15_23_42/0.08),0_12px_32px_-12px_rgb(15_23_42/0.18)]")}>
-      <div className={cn("pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-60 blur-2xl transition-opacity", t.glow, href && "group-hover:opacity-100")} />
+    <Card
+      className={cn(
+        "group relative h-full overflow-hidden p-5 text-left",
+        interactive && "transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgb(15_23_42/0.08),0_12px_32px_-12px_rgb(15_23_42/0.18)] active:translate-y-0 active:scale-[0.99]",
+        active && "ring-2 ring-brand-500 ring-offset-2 ring-offset-[#f7f8fc]",
+      )}
+    >
+      <div className={cn("pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-60 blur-2xl transition-opacity", t.glow, (interactive || active) && "group-hover:opacity-100", active && "opacity-100")} />
       <div className="relative flex items-start justify-between gap-3">
         <p className="truncate text-sm font-medium text-slate-500">{label}</p>
-        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg [&_svg]:h-[18px] [&_svg]:w-[18px]", t.tile)}>{icon}</div>
+        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg transition-transform duration-300 [&_svg]:h-[18px] [&_svg]:w-[18px]", t.tile, interactive && "group-hover:rotate-6 group-hover:scale-110")}>{icon}</div>
       </div>
-      <p className="relative mt-1 text-[32px] font-semibold leading-none tracking-tight text-slate-950 tabular-nums">{value}</p>
+      <p className="relative mt-1 text-[32px] font-semibold leading-none tracking-tight text-slate-950 tabular-nums">{typeof value === "number" ? <CountUp value={value} /> : value}</p>
+      {footer && <div className="relative mt-3">{footer}</div>}
       <div className="relative mt-3 flex min-h-[18px] items-center justify-between gap-2">
         <p className="truncate text-xs text-slate-500">{hint}</p>
         {href && <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-slate-600" />}
+        {onClick && <span className={cn("shrink-0 text-[11px] font-medium transition", active ? "text-brand-600" : "text-slate-300 group-hover:text-slate-500")}>{active ? actionLabels[1] : actionLabels[0]}</span>}
       </div>
     </Card>
   );
-  return href ? (
-    <Link href={href} className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-      {body}
-    </Link>
-  ) : (
-    body
+  if (href)
+    return (
+      <Link href={href} className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+        {body}
+      </Link>
+    );
+  if (onClick)
+    return (
+      <button type="button" onClick={onClick} aria-pressed={!!active} className="block h-full w-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+        {body}
+      </button>
+    );
+  return body;
+}
+
+/** Horizontal progress bar; segments are shares of 100. */
+export function ProgressBar({ segments, className, label }: { segments: Array<{ value: number; className: string }>; className?: string; label?: string }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(r);
+  }, []);
+  const total = segments.reduce((n, s) => n + s.value, 0);
+  return (
+    <div className={cn("flex h-2 overflow-hidden rounded-full bg-slate-100", className)} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(total)}>
+      {segments.map((s, i) => (
+        <div key={i} className={cn("h-full transition-[width] duration-700 ease-out first:rounded-l-full last:rounded-r-full", s.className)} style={{ width: mounted ? `${Math.max(0, Math.min(100, s.value))}%` : "0%" }} />
+      ))}
+    </div>
   );
 }
 

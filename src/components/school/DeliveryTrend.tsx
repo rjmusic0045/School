@@ -100,7 +100,8 @@ export function DeliveryTrend({ days }: { days: Day[] }) {
         </div>
       </div>
 
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>Parent notifications by delivery status, last 7 days</caption>
         <thead>
           <tr>
@@ -121,6 +122,7 @@ export function DeliveryTrend({ days }: { days: Day[] }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

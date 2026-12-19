@@ -10,25 +10,26 @@ import {
   CheckCheck,
   CheckCircle2,
   ChevronDown,
+  CircleAlert,
+  DatabaseBackup,
   FileSpreadsheet,
+  IndianRupee,
   Languages,
   LayoutDashboard,
   MessageSquareText,
-  Paperclip,
-  RefreshCw,
   Send,
   ShieldCheck,
   Users,
 } from "lucide-react";
 
 const features = [
-  { icon: BookOpenCheck, title: "Daily work in one screen", text: "Teachers add homework and classwork for every subject in a single form, with attachments." },
-  { icon: BellRing, title: "Parents notified automatically", text: "One click sends SMS or WhatsApp to every parent of the class, with delivery tracking." },
+  { icon: BookOpenCheck, title: "Daily work in one screen", text: "Homework and classwork for every subject in one form. Attach worksheets that parents open without an app." },
+  { icon: BellRing, title: "Parents notified automatically", text: "One click sends SMS or WhatsApp to every parent, with live delivery tracking and automatic retries." },
   { icon: ShieldCheck, title: "Consent built in", text: "Messages only go to parents who have opted in. Opt-outs are respected instantly." },
-  { icon: RefreshCw, title: "Automatic retries", text: "Failed messages are retried with backoff, and admins can resend in one click without duplicates." },
+  { icon: IndianRupee, title: "Fee management", text: "Fee items, activities and discounts per student. Record cash, UPI, card or cheque payments and see every due." },
   { icon: Languages, title: "Telugu, Hindi & English", text: "Write homework in any language. Unicode SMS parts are counted for you before sending." },
   { icon: FileSpreadsheet, title: "Excel import", text: "Bring every student and parent in from a spreadsheet, with row-by-row validation." },
-  { icon: Paperclip, title: "Worksheets & photos", text: "Attach PDFs or images. Parents open them from a secure, expiring link—no app needed." },
+  { icon: DatabaseBackup, title: "Encrypted daily backups", text: "Automatic backup every day, with copies to Google Drive or email and a safe one-click restore." },
   { icon: Building2, title: "Made for many schools", text: "Each school's data is fully isolated. Run one school or a whole group on one platform." },
 ];
 
@@ -52,7 +53,7 @@ const plans = [
     price: "Per student",
     period: "billed yearly",
     text: "Everything a single school needs to keep every parent informed.",
-    features: ["Unlimited teachers & classes", "SMS (DLT) & WhatsApp", "Delivery reports & CSV export", "Priority support"],
+    features: ["Unlimited teachers & classes", "SMS (DLT) & WhatsApp", "Fee management & daily backups", "Delivery reports & CSV export", "Priority support"],
     cta: "Register your school",
     featured: true,
   },
@@ -102,6 +103,7 @@ function ProductPreview() {
               [BookOpenCheck, "Daily Work"],
               [Users, "Students"],
               [MessageSquareText, "Parent Messages"],
+              [IndianRupee, "Fees"],
               [BarChart3, "Reports"],
             ].map(([Icon, label, active]) => {
               const I = Icon as typeof LayoutDashboard;
@@ -117,13 +119,15 @@ function ProductPreview() {
             <p className="text-xs text-slate-500">Wednesday, 2 Dec 2026</p>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
-                ["Students", "1,248", "text-brand-600 bg-brand-50"],
-                ["Published today", "18", "text-sky-600 bg-sky-50"],
-                ["Messages sent", "2,391", "text-emerald-600 bg-emerald-50"],
-                ["Failed", "4", "text-rose-600 bg-rose-50"],
-              ].map(([l, v, c]) => (
+                { l: "Students", v: "1,248", c: "text-brand-600 bg-brand-50", Icon: Users },
+                { l: "Published today", v: "18", c: "text-sky-600 bg-sky-50", Icon: BookOpenCheck },
+                { l: "Messages sent", v: "2,391", c: "text-emerald-600 bg-emerald-50", Icon: Send },
+                { l: "Failed", v: "4", c: "text-rose-600 bg-rose-50", Icon: CircleAlert },
+              ].map(({ l, v, c, Icon }) => (
                 <div key={l} className="rounded-xl border border-slate-100 p-3">
-                  <div className={`mb-2 h-6 w-6 rounded-lg ${c}`} />
+                  <div className={`mb-2 grid h-6 w-6 place-items-center rounded-lg ${c}`}>
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                  </div>
                   <p className="text-[11px] text-slate-500">{l}</p>
                   <p className="text-lg font-semibold tabular-nums text-slate-900">{v}</p>
                 </div>

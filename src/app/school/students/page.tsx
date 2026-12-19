@@ -60,8 +60,8 @@ export default function StudentsPage() {
         </Card>
       ) : (
         <Card>
-          <div className="flex flex-wrap gap-3 border-b border-slate-100 p-4">
-            <div className="relative min-w-[220px] flex-1">
+          <div className="grid grid-cols-2 gap-3 border-b border-slate-100 p-4 sm:flex sm:flex-wrap">
+            <div className="relative col-span-2 flex-1 sm:min-w-[220px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 className="pl-9"
@@ -73,14 +73,14 @@ export default function StudentsPage() {
                 }}
               />
             </div>
-            {lookups.data && <ClassSectionFilters classes={lookups.data.classes} classId={f.classId} sectionId={f.sectionId} onChange={(v) => upd({ classId: v.classId, sectionId: v.sectionId })} />}
-            <Select className="w-40" value={f.consent} onChange={(e) => upd({ consent: e.target.value })} aria-label="Consent">
+            {lookups.data && <ClassSectionFilters classes={lookups.data.classes} classId={f.classId} sectionId={f.sectionId} onChange={(v) => upd({ classId: v.classId, sectionId: v.sectionId })} className="w-full sm:w-40" />}
+            <Select className="w-full sm:w-40" value={f.consent} onChange={(e) => upd({ consent: e.target.value })} aria-label="Consent">
               <option value="">Any consent</option>
               <option value="granted">Consent given</option>
               <option value="pending">Consent pending</option>
               <option value="withdrawn">Opted out</option>
             </Select>
-            <Select className="w-36" value={f.status} onChange={(e) => upd({ status: e.target.value })} aria-label="Status">
+            <Select className="w-full sm:w-36" value={f.status} onChange={(e) => upd({ status: e.target.value })} aria-label="Status">
               <option value="">Active</option>
               <option value="inactive">Inactive</option>
               <option value="transferred">Transferred</option>

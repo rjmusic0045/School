@@ -59,7 +59,11 @@ export const studentSchema = z.object({
   rollNo: z.string().trim().max(10).optional(),
   classId: objectId,
   sectionId: objectId,
-  dateOfBirth: z.coerce.date().optional().or(z.literal("").transform(() => undefined)),
+  dateOfBirth: z.coerce
+    .date()
+    .refine((d) => d.getTime() <= Date.now(), "Date of birth cannot be in the future")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   gender: z.enum(["male", "female", "other"]).optional().or(z.literal("").transform(() => undefined)),
   address: z.string().trim().max(300).optional(),
   status: z.enum(STUDENT_STATUSES).optional(),

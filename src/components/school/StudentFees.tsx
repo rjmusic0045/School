@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IndianRupee, Pencil } from "lucide-react";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, Field, Input, LoadingBlock, Modal, Select, Table, Td, Th } from "@/components/ui";
 import { useToast } from "@/components/ui/Toast";
@@ -44,6 +44,21 @@ export function StudentFees({ studentId, onChanged }: { studentId: string; onCha
   const [cancel, setCancel] = useState<{ payment: Payment; reason: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [flash, setFlash] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  const loaded = !!fees.data;
+
+  // Arriving from the Fees list (…#fees): scroll here once loaded and flash the card.
+  useEffect(() => {
+    if (!loaded || window.location.hash !== "#fees" || !anchor.current) return;
+    anchor.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    const on = setTimeout(() => setFlash(true), 300);
+    const off = setTimeout(() => setFlash(false), 2300);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, [loaded]);
 
   const closeAll = () => {
     setPlan(null);
@@ -72,6 +87,7 @@ export function StudentFees({ studentId, onChanged }: { studentId: string; onCha
   const f = fees.data;
 
   return (
+    <div id="fees" ref={anchor} className={cn("scroll-mt-24 rounded-2xl transition-shadow duration-700", flash && "shadow-[0_0_0_3px_rgb(99_102_241/0.45)]")}>
     <Card>
       <CardHeader
         title={
@@ -275,6 +291,7 @@ export function StudentFees({ studentId, onChanged }: { studentId: string; onCha
         )}
       </Modal>
     </Card>
+    </div>
   );
 }
 

@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, BookOpenCheck, CheckCircle2, ClipboardList, Clock, FilePen, GraduationCap, Layers, Plus, Send, Users, XCircle } from "lucide-react";
-import { Alert, Card, CardHeader, EmptyState, ErrorBanner, Input, LinkButton, LoadingBlock, StatCard } from "@/components/ui";
+import { AlertTriangle, ArrowRight, BookOpenCheck, CheckCircle2, ClipboardList, Clock, FilePen, GraduationCap, IndianRupee, Layers, Plus, Send, Users, XCircle } from "lucide-react";
+import { Alert, Card, CardHeader, CountUp, EmptyState, ErrorBanner, Input, LinkButton, LoadingBlock, ProgressBar, StatCard } from "@/components/ui";
 import { ClassSectionFilters } from "@/components/school/ClassSectionFilters";
 import { DeliveryTrend } from "@/components/school/DeliveryTrend";
 import { SetupChecklist, type SetupStep } from "@/components/school/SetupChecklist";
 import { useSession } from "@/components/layout/Session";
 import { useApi, useLocalFlag } from "@/lib/hooks";
 import { qs } from "@/lib/api";
-import { cn, fmtDate, fmtWeekday } from "@/lib/format";
+import { cn, fmtDate, fmtRupees, fmtWeekday } from "@/lib/format";
 import type { Lookups } from "@/lib/types";
 
 interface Dashboard {
@@ -133,6 +133,8 @@ export default function SchoolDashboard() {
             <StatCard label="Failed" value={d.today.notificationsFailed} icon={<XCircle className="h-5 w-5" />} tone="red" href={isAdmin ? notifQs("failed") : undefined} />
             <StatCard label="Pending" value={d.today.notificationsPending} icon={<Clock className="h-5 w-5" />} tone="amber" hint={d.today.notificationsSkipped ? `${d.today.notificationsSkipped} not sent (no consent etc.)` : undefined} />
           </div>
+
+          {isAdmin && <FeeSnapshot />}
 
           {d.totals.sections > 0 && <MissingWork d={d} isAdmin={isAdmin} />}
 
@@ -307,6 +309,60 @@ function MissingWork({ d, isAdmin }: { d: Dashboard; isAdmin: boolean }) {
         </ul>
       )}
       {missing.length > 12 && <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">And {missing.length - 12} more sections.</p>}
+    </Card>
+  );
+}
+
+/** Year-to-date fee collection for admins, linking into the Fees page filters. */
+function FeeSnapshot() {
+  const fees = useApi<{ total: number; summary: { total: number; paid: number; pending: number; studentsPending: number } }>("/api/fees?limit=1");
+  const s = fees.data?.summary;
+  if (!s || !s.total) return null;
+  const pct = (s.paid / s.total) * 100;
+  return (
+    <Card className="animate-fade-up mt-6 overflow-hidden">
+      <div className="grid gap-0 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="p-5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-brand-500 text-white shadow-md shadow-brand-500/30">
+              <IndianRupee className="h-4 w-4" />
+            </span>
+            <p className="text-sm font-semibold text-slate-900">Fee collection</p>
+            <span className="text-xs text-slate-400">this academic year</span>
+          </div>
+          <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 tabular-nums">
+            <CountUp value={Math.round(pct * 10)} format={(n) => `${(n / 10).toFixed(1)}%`} />
+            <span className="ml-2 text-sm font-normal text-slate-500">collected</span>
+          </p>
+          <ProgressBar
+            className="mt-3 h-2.5"
+            label="Fees collected"
+            segments={[
+              { value: pct, className: "bg-gradient-to-r from-emerald-500 to-teal-400" },
+              { value: 100 - pct, className: "bg-amber-200/70" },
+            ]}
+          />
+        </div>
+        <Link href="/school/fees?status=paid" className="group border-t border-slate-100 p-5 transition hover:bg-emerald-50/40 md:border-l md:border-t-0">
+          <p className="text-xs font-medium text-slate-500">Collected</p>
+          <p className="mt-1 text-xl font-semibold text-emerald-600 tabular-nums">
+            <CountUp value={s.paid} format={fmtRupees} />
+          </p>
+          <p className="mt-1 text-xs text-slate-400">of {fmtRupees(s.total)}</p>
+        </Link>
+        <Link href="/school/fees?status=pending" className="group border-t border-slate-100 p-5 transition hover:bg-amber-50/50 md:border-l md:border-t-0">
+          <p className="flex items-center justify-between text-xs font-medium text-slate-500">
+            Pending
+            <ArrowRight className="h-3.5 w-3.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-amber-600" />
+          </p>
+          <p className="mt-1 text-xl font-semibold text-amber-600 tabular-nums">
+            <CountUp value={s.pending} format={fmtRupees} />
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {s.studentsPending} student{s.studentsPending === 1 ? "" : "s"} still to pay
+          </p>
+        </Link>
+      </div>
     </Card>
   );
 }

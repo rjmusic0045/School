@@ -32,7 +32,7 @@ const attachment = z.object({
 });
 
 export const dailyWorkSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Select a date"),
+  date: z.iso.date("Select a valid date"),
   classId: objectId,
   sectionIds: z.array(objectId).min(1, "Select at least one section"),
   title: z.string().trim().max(120).optional(),
@@ -52,9 +52,9 @@ export const dailyWorkSchema = z.object({
 export type DailyWorkInput = z.infer<typeof dailyWorkSchema>;
 
 export const listDailyWorkQuery = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: z.iso.date().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
   classId: objectId.optional(),
   sectionId: objectId.optional(),
   subjectId: objectId.optional(),
@@ -229,7 +229,7 @@ export async function listDailyWork(auth: SchoolAuthContext, f: z.infer<typeof l
 
 /** Per-day counts for the history calendar. month = "YYYY-MM". */
 export async function calendar(auth: SchoolAuthContext, month: string, classId?: string, sectionId?: string) {
-  if (!/^\d{4}-\d{2}$/.test(month)) throw badRequest("month must be YYYY-MM");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw badRequest("month must be YYYY-MM");
   const match: Record<string, unknown> = {
     schoolId: auth.schoolOid,
     date: { $gte: `${month}-01`, $lte: `${month}-31` },

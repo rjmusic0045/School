@@ -46,14 +46,22 @@ export default function DailyWorkDetail({ params }: { params: Promise<{ id: stri
   const s = work.data?.notificationSummary ?? {};
   const pending = (s.pending ?? 0) + (s.processing ?? 0);
 
-  // Live-refresh while messages are still being sent.
+  // Live-refresh while messages are still being sent. Each refresh waits for the
+  // previous one to finish: a fixed interval would cancel slow requests (>3 s)
+  // and leave the delivery list stuck on "Loading…".
   useEffect(() => {
     if (!pending) return;
-    const t = setInterval(() => {
-      void work.reload();
-      void rows.reload();
-    }, 3000);
-    return () => clearInterval(t);
+    let stopped = false;
+    let t: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      await Promise.all([work.reload(), rows.reload()]);
+      if (!stopped) t = setTimeout(tick, 3000);
+    };
+    t = setTimeout(tick, 3000);
+    return () => {
+      stopped = true;
+      clearTimeout(t);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending]);
 

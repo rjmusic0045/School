@@ -10,6 +10,7 @@ import {
   SchoolUser,
   Section,
   Student,
+  StudentFee,
   Subject,
   Teacher,
   TeacherAssignment,
@@ -148,6 +149,7 @@ export async function seedDemoData() {
   ];
   let k = 0;
   let siblingPhone: string | null = null;
+  const feeStudents: Array<{ id: Types.ObjectId; classIndex: number; k: number }> = [];
   for (const [c, s, count] of plan) {
     for (let i = 0; i < count; i++, k++) {
       const last = LAST[k % LAST.length];
@@ -163,6 +165,7 @@ export async function seedDemoData() {
         dateOfBirth: new Date(2019 - (classes.indexOf(cls(c)) - 3), k % 12, (k % 27) + 1),
         address: "Hyderabad",
       });
+      feeStudents.push({ id: student._id, classIndex: classes.indexOf(cls(c)), k });
       // Special numbers exercise the mock provider: ...0000 = invalid, ...9999 = transient failure.
       let phone = `+9198480${String(phoneSeq++).padStart(5, "0")}`;
       if (c === "1st Class" && s === "A" && i === 3) phone = "+919848000000";
@@ -210,6 +213,42 @@ export async function seedDemoData() {
       }
     }
   }
+
+  // Fees: a realistic mix of fully paid, partly paid and unpaid students,
+  // with activities, sibling discounts and one cancelled payment.
+  const METHODS = ["upi", "cash", "bank_transfer", "card", "cheque"] as const;
+  const payment = (amount: number, date: string, n: number, cancelled = false) => ({
+    amount,
+    date,
+    method: METHODS[n % METHODS.length],
+    reference: n % METHODS.length === 1 ? undefined : `REF${70000 + n * 37}`,
+    recordedBy: adminUser._id,
+    recordedByName: adminUser.name,
+    recordedAt: new Date(`${date}T10:30:00+05:30`),
+    ...(cancelled ? { cancelledAt: new Date(`${date}T11:00:00+05:30`), cancelledByName: adminUser.name, cancelReason: "Entered twice by mistake" } : {}),
+  });
+  await StudentFee.insertMany(
+    feeStudents.map(({ id, classIndex, k: n }) => {
+      const items = [
+        { kind: "school" as const, name: "Tuition fee", amount: 18000 + classIndex * 1500 },
+        { kind: "school" as const, name: "Books & uniform", amount: 4500 },
+        ...(n % 4 === 0 ? [{ kind: "activity" as const, name: "Dance", amount: 3000 }] : []),
+        ...(n % 5 === 2 ? [{ kind: "activity" as const, name: "Swimming", amount: 4500 }] : []),
+        ...(n % 3 === 1 ? [{ kind: "activity" as const, name: "Transport", amount: 9000 }] : []),
+      ];
+      const discount = n % 7 === 0 ? 2000 : 0;
+      const total = items.reduce((s, i) => s + i.amount, 0) - discount;
+      const half = Math.round(total / 2 / 100) * 100;
+      const payments =
+        n % 5 === 0 ? [payment(half, "2026-06-12", n), payment(total - half, "2026-10-08", n + 1)]
+        : n % 5 === 1 ? [payment(half, "2026-06-15", n)]
+        : n % 5 === 2 ? [payment(Math.round(total / 4 / 100) * 100, "2026-07-03", n), payment(5000, "2026-11-21", n + 2)]
+        : n % 5 === 4 ? [payment(half, "2026-06-20", n), payment(half, "2026-06-20", n, true)]
+        : [];
+      const paid = payments.filter((p) => !("cancelledAt" in p)).reduce((s, p) => s + p.amount, 0);
+      return { schoolId, studentId: id, academicYearId: year._id, items, discount, total, paid, payments };
+    }),
+  );
 
   // Daily work history for the last few days + a draft for today.
   const today = todayIn("Asia/Kolkata");
