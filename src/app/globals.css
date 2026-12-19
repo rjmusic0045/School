@@ -108,3 +108,22 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up, .animate-scale-in, .animate-fade-in, .skeleton::after { animation: none; }
 }
+
+/* ───────── Dashboard motion ───────── */
+@keyframes grow-y {
+  from { transform: scaleY(0); opacity: 0.4; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.55); }
+  100% { box-shadow: 0 0 0 7px rgb(16 185 129 / 0); }
+}
+.animate-pulse-ring { animation: pulse-ring 1.8s ease-out infinite; }
+@keyframes draw-line {
+  from { stroke-dashoffset: var(--len, 300); }
+  to { stroke-dashoffset: 0; }
+}
+.animate-draw { stroke-dasharray: var(--len, 300); animation: draw-line 1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-ring, .animate-draw, [class*="animate-[grow-y"] { animation: none !important; }
+}

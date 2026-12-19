@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, X, Inbox } from "lucide-react";
 import { cn } from "@/lib/format";
@@ -264,6 +264,47 @@ export function StatCard({ label, value, icon, tone = "brand", hint, href, onCli
       </button>
     );
   return body;
+}
+
+/** Tiny trend line (no axes) for stat cards. The last point is marked. */
+export function Sparkline({ values, color = "#6366f1", className, label }: { values: number[]; color?: string; className?: string; label?: string }) {
+  const id = `spark${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  if (values.length < 2) return null;
+  const W = 120;
+  const H = 32;
+  const max = Math.max(...values, 1);
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 3 - (v / max) * (H - 6)] as const);
+  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const [lx, ly] = pts[pts.length - 1];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("h-8 w-full overflow-visible", className)} role={label ? "img" : undefined} aria-label={label} aria-hidden={!label}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.22" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#${id})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength={300} className="animate-draw" />
+      <circle cx={lx} cy={ly} r="2.75" fill="white" stroke={color} strokeWidth="1.75" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Small "+12% vs yesterday" chip. `goodWhenUp` flips the colouring for metrics like failures. */
+export function Delta({ now, prev, goodWhenUp = true, suffix = "vs yesterday" }: { now: number; prev: number; goodWhenUp?: boolean; suffix?: string }) {
+  if (!prev && !now) return <span className="text-xs text-slate-400">No activity {suffix.replace("vs ", "")}</span>;
+  const diff = now - prev;
+  const pct = prev ? Math.round((diff / prev) * 100) : null;
+  const good = diff === 0 ? null : diff > 0 === goodWhenUp;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+      <span className={cn("inline-flex items-center rounded-md px-1.5 py-0.5 font-semibold tabular-nums", good === null ? "bg-slate-100 text-slate-600" : good ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>
+        {diff > 0 ? "↑" : diff < 0 ? "↓" : "→"} {pct === null ? `+${diff.toLocaleString("en-IN")}` : `${Math.abs(pct)}%`}
+      </span>
+      {suffix}
+    </span>
+  );
 }
 
 /** Horizontal progress bar; segments are shares of 100. */

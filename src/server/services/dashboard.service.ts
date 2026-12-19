@@ -11,6 +11,7 @@ export const dashboardQuery = z.object({
   classId: objectId.optional(),
   sectionId: objectId.optional(),
   subjectId: objectId.optional(),
+  days: z.coerce.number().int().refine((n) => [7, 14, 30].includes(n)).optional(),
 });
 
 export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof dashboardQuery>) {
@@ -51,7 +52,7 @@ export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof
     notifFilter.dailyAssignmentId = { $in: ids.map((i) => i._id) };
   }
 
-  const [students, classes, sections, teachers, todaysWork, notifRows, drafts, recentWork, trend] = await Promise.all([
+  const [students, classes, sections, teachers, todaysWork, notifRows, drafts, recentWork, trend, perSection] = await Promise.all([
     Student.countDocuments(studentFilter),
     SchoolClass.countDocuments({ schoolId, isActive: true }),
     Section.countDocuments({ schoolId, isActive: true, ...(sectionScope ? { _id: { $in: sectionScope } } : {}) }),
@@ -64,7 +65,8 @@ export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof
       .limit(6)
       .select("date classId sectionIds subjects.subjectName publishedAt createdByName")
       .lean(),
-    last7DaysTrend(schoolId, date, sectionScope),
+    trendDays(schoolId, date, sectionScope, f.days ?? 7),
+    Student.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: studentFilter }, { $group: { _id: "$sectionId", n: { $sum: 1 } } }]),
   ]);
   const byStatus = Object.fromEntries(notifRows.map((r) => [r._id, r.n]));
   const sent = (byStatus.sent ?? 0) + (byStatus.delivered ?? 0) + (byStatus.read ?? 0);
@@ -82,18 +84,26 @@ export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof
   // Sections (in class order) that have not received any published work on this date.
   const posted = new Set(postedToday.map(String));
   const inScope = (id: Types.ObjectId) => (f.sectionId ? String(id) === f.sectionId : !sectionScope || sectionScope.some((s) => s.equals(id)));
-  const missingSections = clsNames
+  const studentsBySection = new Map(perSection.map((r) => [String(r._id), r.n]));
+  // Every in-scope section (in class order), with whether it has published work on this date.
+  const sectionBoard = clsNames
     .filter((c) => c.isActive && (!f.classId || String(c._id) === f.classId))
     .flatMap((c) =>
       secNames
-        .filter((s) => s.isActive && String(s.classId) === String(c._id) && inScope(s._id) && !posted.has(String(s._id)))
+        .filter((s) => s.isActive && String(s.classId) === String(c._id) && inScope(s._id))
         .map((s) => ({
           sectionId: String(s._id),
+          classId: String(c._id),
           className: c.name,
           sectionName: s.name,
           classTeacherName: s.classTeacherId ? (tn.get(String(s.classTeacherId)) ?? null) : null,
+          students: studentsBySection.get(String(s._id)) ?? 0,
+          posted: posted.has(String(s._id)),
         })),
     );
+  const missingSections = sectionBoard
+    .filter((s) => !s.posted)
+    .map(({ sectionId, className, sectionName, classTeacherName }) => ({ sectionId, className, sectionName, classTeacherName }));
 
   return {
     date,
@@ -108,6 +118,7 @@ export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof
     },
     drafts,
     missingSections,
+    sectionBoard,
     recentWork: recentWork.map((w) => ({
       _id: w._id,
       date: w.date,
@@ -121,15 +132,15 @@ export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof
   };
 }
 
-async function last7DaysTrend(schoolId: Types.ObjectId, date: string, sectionScope: Types.ObjectId[] | null) {
+async function trendDays(schoolId: Types.ObjectId, date: string, sectionScope: Types.ObjectId[] | null, n: number) {
   const end = new Date(`${date}T00:00:00Z`);
-  const days = Array.from({ length: 7 }, (_, i) => {
+  const days = Array.from({ length: n }, (_, i) => {
     const d = new Date(end);
-    d.setUTCDate(d.getUTCDate() - (6 - i));
+    d.setUTCDate(d.getUTCDate() - (n - 1 - i));
     return d.toISOString().slice(0, 10);
   });
   const rows = await Notification.aggregate<{ _id: { d: string; s: string }; n: number }>([
-    { $match: { schoolId, workDate: { $gte: days[0], $lte: days[6] }, ...(sectionScope ? { sectionId: { $in: sectionScope } } : {}) } },
+    { $match: { schoolId, workDate: { $gte: days[0], $lte: days[n - 1] }, ...(sectionScope ? { sectionId: { $in: sectionScope } } : {}) } },
     { $group: { _id: { d: "$workDate", s: "$status" }, n: { $sum: 1 } } },
   ]);
   return days.map((d) => {

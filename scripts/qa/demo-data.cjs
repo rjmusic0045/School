@@ -3,12 +3,12 @@
 // INSERT ONLY. Every document is tagged demoSeed: TAG so it can be removed:
 //   node scripts/qa/demo-data.cjs --remove   (also: --dry-run)
 // No "pending" notifications are created, so no live SMS/WhatsApp can ever be sent.
-const { MongoClient, ObjectId } = require("module").createRequire("C:/Users/saisa/School/package.json")("mongodb");
+const { MongoClient, ObjectId } = require("module").createRequire(require("path").resolve(__dirname, "../../package.json"))("mongodb");
 const fs = require("fs");
 const TAG = "2026-12-19";
 const DRY = process.argv.includes("--dry-run");
 const REMOVE = process.argv.includes("--remove");
-const line = fs.readFileSync("C:/Users/saisa/School/.env", "utf8").split(/\r?\n/).find((l) => l.startsWith("MONGODB_URI="));
+const line = fs.readFileSync(require("path").resolve(__dirname, "../../.env"), "utf8").split(/\r?\n/).find((l) => l.startsWith("MONGODB_URI="));
 const uri = line.slice(12).replace(/\s+#.*$/, "").trim().replace(/^["']|["']$/g, "");
 
 let seed = 20261219;

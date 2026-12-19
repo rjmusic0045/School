@@ -29,14 +29,19 @@ interface Preview {
 let uid = 1;
 const newLine = (subjectId = ""): Line => ({ uid: uid++, subjectId, workType: "homework", description: "", attachments: [] });
 
-/** `initial` edits that draft; with `duplicate`, it only prefills a new entry dated today. */
-export function DailyWorkForm({ lookups, initial, duplicate }: { lookups: Lookups; initial?: DailyWork; duplicate?: boolean }) {
+/**
+ * `initial` edits that draft; with `duplicate`, it only prefills a new entry dated today.
+ * `preset` pre-selects a class/section for a new entry (e.g. from the dashboard), when the user can post there.
+ */
+export function DailyWorkForm({ lookups, initial, duplicate, preset }: { lookups: Lookups; initial?: DailyWork; duplicate?: boolean; preset?: { classId?: string; sectionId?: string; date?: string } }) {
   const router = useRouter();
   const toast = useToast();
   const editing = duplicate ? undefined : initial;
-  const [date, setDate] = useState(editing?.date ?? lookups.today);
-  const [classId, setClassId] = useState(initial?.classId ?? (lookups.classes.length === 1 ? lookups.classes[0]._id : ""));
-  const [sectionIds, setSectionIds] = useState<string[]>(initial?.sectionIds ?? []);
+  const presetClass = !initial && preset?.classId ? lookups.classes.find((c) => c._id === preset.classId) : undefined;
+  const presetSection = presetClass?.sections.find((s) => s._id === preset?.sectionId);
+  const [date, setDate] = useState(editing?.date ?? (!initial && preset?.date && /^\d{4}-\d{2}-\d{2}$/.test(preset.date) ? preset.date : lookups.today));
+  const [classId, setClassId] = useState(initial?.classId ?? presetClass?._id ?? (lookups.classes.length === 1 ? lookups.classes[0]._id : ""));
+  const [sectionIds, setSectionIds] = useState<string[]>(initial?.sectionIds ?? (presetSection ? [presetSection._id] : []));
   const [lines, setLines] = useState<Line[]>(
     initial?.subjects.map((s) => ({ uid: uid++, subjectId: s.subjectId, workType: s.workType, description: s.description, attachments: s.attachments })) ?? [newLine()],
   );

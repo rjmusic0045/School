@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
-import { fmtDate } from "@/lib/format";
+import { cn, fmtDate } from "@/lib/format";
 
 type Day = { date: string; sent: number; failed: number; pending: number };
 
@@ -12,8 +12,9 @@ const SERIES = [
   { key: "pending", label: "Pending", color: "#f59e0b", Icon: Clock },
   { key: "failed", label: "Failed", color: "#f43f5e", Icon: XCircle },
 ] as const;
+type Key = (typeof SERIES)[number]["key"];
 
-const H = 160; // plot height in px
+const H = 180; // plot height in px
 
 function niceMax(v: number) {
   if (v <= 5) return 5;
@@ -21,22 +22,49 @@ function niceMax(v: number) {
   return Math.ceil(v / p) * p;
 }
 
-/** 7-day stacked columns of parent notifications by delivery status. */
-export function DeliveryTrend({ days }: { days: Day[] }) {
+/** Stacked columns of parent notifications by delivery status; legend items toggle series. */
+export function DeliveryTrend({ days, selected }: { days: Day[]; selected?: string }) {
   const [hover, setHover] = useState<number | null>(null);
-  const max = niceMax(Math.max(...days.map((d) => d.sent + d.failed + d.pending), 0));
+  const [hidden, setHidden] = useState<Set<Key>>(new Set());
+  const shown = SERIES.filter((s) => !hidden.has(s.key));
+  const max = niceMax(Math.max(...days.map((d) => shown.reduce((n, s) => n + d[s.key], 0)), 0));
   const ticks = [0, max / 2, max];
+  const many = days.length > 7;
+  const labelEvery = days.length > 14 ? 5 : days.length > 7 ? 2 : 1;
+  const totals = SERIES.map((s) => days.reduce((n, d) => n + d[s.key], 0));
+
+  const toggle = (k: Key) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      if (n.has(k)) n.delete(k);
+      else if (n.size < SERIES.length - 1) n.add(k);
+      return n;
+    });
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap gap-4 text-xs text-slate-600" aria-hidden>
-        {SERIES.map((s) => (
-          <span key={s.key} className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
-            <s.Icon className="h-3.5 w-3.5 text-slate-400" />
-            {s.label}
-          </span>
-        ))}
+      <div className="mb-5 flex flex-wrap gap-2 text-xs">
+        {SERIES.map((s, i) => {
+          const off = hidden.has(s.key);
+          return (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => toggle(s.key)}
+              aria-pressed={!off}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium ring-1 ring-inset transition",
+                off ? "text-slate-400 ring-slate-200 hover:text-slate-600" : "bg-white text-slate-700 shadow-[0_1px_2px_rgb(15_23_42/0.05)] ring-slate-200 hover:ring-slate-300",
+              )}
+              title={off ? `Show ${s.label}` : `Hide ${s.label}`}
+            >
+              <span className={cn("h-2 w-2 rounded-full transition", off && "opacity-30")} style={{ background: s.color }} />
+              <s.Icon className={cn("h-3.5 w-3.5", off ? "text-slate-300" : "text-slate-400")} />
+              {s.label}
+              <span className={cn("tabular-nums", off ? "text-slate-300" : "text-slate-900")}>{totals[i].toLocaleString("en-IN")}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex gap-2" aria-hidden>
@@ -51,9 +79,10 @@ export function DeliveryTrend({ days }: { days: Day[] }) {
           {ticks.slice(1).map((t) => (
             <div key={t} className="absolute inset-x-0 border-t border-dashed border-slate-200" style={{ top: H - (t / max) * H }} />
           ))}
-          <div className="relative flex items-end gap-2 border-b border-slate-200" style={{ height: H }}>
+          <div className={cn("relative flex items-end border-b border-slate-200", many ? "gap-1" : "gap-2")} style={{ height: H }}>
             {days.map((d, i) => {
-              const total = d.sent + d.pending + d.failed;
+              const total = shown.reduce((n, s) => n + d[s.key], 0);
+              const isSel = d.date === selected;
               return (
                 <div
                   key={d.date}
@@ -61,18 +90,26 @@ export function DeliveryTrend({ days }: { days: Day[] }) {
                   onMouseEnter={() => setHover(i)}
                   onMouseLeave={() => setHover(null)}
                 >
-                  {hover === i && <div className="absolute inset-0 rounded-md bg-slate-100/70" />}
-                  <div className="relative flex w-full max-w-10 flex-col-reverse gap-[2px] transition-transform duration-200 group-hover:scale-y-100">
-                    {SERIES.map((s) => {
+                  {(hover === i || isSel) && <div className={cn("absolute inset-0 rounded-md", hover === i ? "bg-slate-100/80" : "bg-brand-50/60")} />}
+                  <div
+                    className="relative flex w-full max-w-10 origin-bottom animate-[grow-y_0.6s_cubic-bezier(0.22,1,0.36,1)_both] flex-col-reverse gap-[2px]"
+                    style={{ animationDelay: `${i * (many ? 15 : 40)}ms` }}
+                  >
+                    {shown.map((s) => {
                       const v = d[s.key];
                       if (!v) return null;
-                      return <div key={s.key} style={{ height: Math.max(2, (v / max) * H - 2), background: s.color }} className="w-full rounded-[3px] last:rounded-t-md" />;
+                      return <div key={s.key} style={{ height: Math.max(2, (v / max) * H - 2), background: s.color }} className={cn("w-full rounded-[3px] transition-opacity last:rounded-t-md", hover !== null && hover !== i && "opacity-50")} />;
                     })}
                   </div>
                   {hover === i && (
-                    <div className="animate-scale-in absolute bottom-full left-1/2 z-10 mb-2 w-44 -translate-x-1/2 rounded-xl bg-white p-3 text-xs shadow-[0_0_0_1px_rgb(15_23_42/0.08),0_12px_28px_-8px_rgb(15_23_42/0.25)]">
+                    <div
+                      className={cn(
+                        "animate-scale-in absolute bottom-full z-10 mb-2 w-44 rounded-xl bg-white p-3 text-xs shadow-[0_0_0_1px_rgb(15_23_42/0.08),0_12px_28px_-8px_rgb(15_23_42/0.25)]",
+                        i < 2 ? "left-0" : i > days.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2",
+                      )}
+                    >
                       <p className="mb-1.5 font-medium text-slate-800">{fmtDate(d.date)}</p>
-                      {SERIES.map((s) => (
+                      {shown.map((s) => (
                         <p key={s.key} className="flex items-center justify-between gap-2 text-slate-600">
                           <span className="inline-flex items-center gap-1.5">
                             <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />
@@ -90,38 +127,42 @@ export function DeliveryTrend({ days }: { days: Day[] }) {
               );
             })}
           </div>
-          <div className="mt-1.5 flex gap-2">
-            {days.map((d) => (
-              <span key={d.date} className="flex-1 text-center text-[11px] text-slate-400">
-                {new Date(`${d.date}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short" })}
-              </span>
-            ))}
+          <div className={cn("mt-1.5 flex", many ? "gap-1" : "gap-2")}>
+            {days.map((d, i) => {
+              const dt = new Date(`${d.date}T00:00:00`);
+              const show = (days.length - 1 - i) % labelEvery === 0;
+              return (
+                <span key={d.date} className={cn("flex-1 text-center text-[11px]", d.date === selected ? "font-medium text-brand-600" : "text-slate-400")}>
+                  {show ? (many ? dt.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : dt.toLocaleDateString("en-IN", { weekday: "short" })) : ""}
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>
 
       <div className="sr-only">
-      <table>
-        <caption>Parent notifications by delivery status, last 7 days</caption>
-        <thead>
-          <tr>
-            <th>Date</th>
-            {SERIES.map((s) => (
-              <th key={s.key}>{s.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.date}>
-              <td>{d.date}</td>
-              <td>{d.sent}</td>
-              <td>{d.pending}</td>
-              <td>{d.failed}</td>
+        <table>
+          <caption>Parent notifications by delivery status, last {days.length} days</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              {SERIES.map((s) => (
+                <th key={s.key}>{s.label}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.date}>
+                <td>{d.date}</td>
+                <td>{d.sent}</td>
+                <td>{d.pending}</td>
+                <td>{d.failed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

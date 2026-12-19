@@ -8,7 +8,9 @@ import { useApi } from "@/lib/hooks";
 import type { DailyWork, Lookups } from "@/lib/types";
 
 function NewDailyWork() {
-  const from = useSearchParams().get("from");
+  const sp = useSearchParams();
+  const from = sp.get("from");
+  const preset = { classId: sp.get("classId") ?? undefined, sectionId: sp.get("sectionId") ?? undefined, date: sp.get("date") ?? undefined };
   const lookups = useApi<Lookups>("/api/lookups");
   const source = useApi<DailyWork>(from ? `/api/daily-work/${encodeURIComponent(from)}` : null);
   const err = lookups.error ?? source.error;
@@ -38,7 +40,7 @@ function NewDailyWork() {
               <Alert tone="brand">The date is set to today. Nothing is sent to parents until you publish.</Alert>
             </div>
           )}
-          <DailyWorkForm lookups={lookups.data} initial={source.data} duplicate={!!source.data} />
+          <DailyWorkForm lookups={lookups.data} initial={source.data} duplicate={!!source.data} preset={preset} />
         </>
       )}
     </>
